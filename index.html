@@ -1526,15 +1526,18 @@ function pTime(v){let m=null;if(v instanceof Date){const x=new Date(v.getTime()+
 const pDiv=s=>{s=s.toLowerCase();const r=[['Exata AI',/\bai\b/],['Exata MT',/\bmt\b/],['Exata SN',/\bsn\b/],['JP Smart',/jp ?smart/],['JLCT',/jlct/],['J-Expert',/j[- ]?expert/]].find(x=>x[1].test(s));return r?r[0]:''};
 const pPlat=s=>{s=s.toLowerCase();const r=[];if(/insta|\big\b|reels?\b|feed|story/.test(s))r.push('Instagram');if(/tik ?tok|\btt\b/.test(s))r.push('TikTok');return r};
 const pFmt=(s,p)=>{s=s.toLowerCase();if(/carou|carro|slide/.test(s))return'Carousel';if(/live/.test(s))return'Live';if(p==='TikTok')return'Video';return /story/.test(s)?'Story':/feed|foto|single|poster/.test(s)?'Feed':'Reels'};
-const pStat=s=>{s=s.toLowerCase();return /disetujui|approved/.test(s)?'Terjadwal':/belum|draf/.test(s)?'Draft':/review|revisi|cek|approv/.test(s)?'Review':/jadwal|schedul/.test(s)?'Terjadwal':/terbit|publish|posted|done|sudah|tayang|upload/.test(s)?'Terbit':'Draft'};
+const pStat=s=>{s=s.toLowerCase();return /disetujui|approved|ready/.test(s)?'Terjadwal':/belum|draf/.test(s)?'Draft':/review|revisi|cek|approv/.test(s)?'Review':/jadwal|schedul/.test(s)?'Terjadwal':/terbit|publish|posted|done|sudah|tayang|upload/.test(s)?'Terbit':'Draft'};
 const link=v=>{const a=txt(v).match(/https?:\/\/\S+/i);return a&&a[0].length<=2048?a[0]:''};
 let S=null;
 function grid(ws){const a=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,range:ws['!ref']?'A1:'+ws['!ref'].split(':').pop():undefined});
  for(const k in ws){if(k[0]!=='!'&&ws[k].l&&/^https?:/i.test(ws[k].l.Target||'')){const p=XLSX.utils.decode_cell(k);if(a[p.r])a[p.r][p.c]=(txt(a[p.r][p.c])+' '+ws[k].l.Target).trim()}}
  (ws['!merges']||[]).forEach(m=>{const v=a[m.s.r]?.[m.s.c];for(let r=m.s.r;r<=m.e.r;r++)if(a[r])a[r][m.s.c]=v});return a}
 const STRONG={title:/judul|title/,date:/tanggal|\btgl\b|date/};
+function putar(a){for(let k=0;k<2;k++){const L=a.slice(0,30).map(r=>txt(r?.[k]).toLowerCase()),ada=re=>L.some(x=>re.test(x));
+ if(ada(/^(date|tanggal|tgl|upload date)\b/)&&ada(/^(title|judul)\b/)&&ada(/^(status|pic|channel|platform|caption|format)\b/)){const W=Math.max(...a.map(r=>r?r.length:0)),t=[];for(let c=k;c<W;c++)t.push(a.map(r=>r?.[c]??null));
+  t[0]=t[0].map((h,r)=>!txt(h)&&t.slice(1).some(x=>/^(carousel|reels?|video|story|single post|feed)/i.test(txt(x[r])))?'Format':h);return t}}return a}
 function detect(name,a){let head=-1,map={},best=1;
- for(let r=0;r<Math.min(30,a.length);r++){const C={};(a[r]||[]).forEach((c,i)=>{const s=txt(c).toLowerCase();if(!s||s.length>40||/^https?:/.test(s))return;const h=HEAD.find(([k,re])=>(C[k]===undefined||(STRONG[k]&&STRONG[k].test(s)&&!STRONG[k].test(txt(a[r][C[k]]).toLowerCase())))&&re.test(s)&&!(k==='title'&&/tujuan|kpi|alur/.test(s)));if(h)C[h[0]]=i});const n=Object.keys(C).length;if(n>best&&(C.title!==undefined||C.date!==undefined||C.caption!==undefined)){best=n;head=r;map=C}}
+ for(let r=0;r<Math.min(30,a.length);r++){const C={};(a[r]||[]).forEach((c,i)=>{const s=txt(c).toLowerCase();if(!s||s.length>40||/^https?:/.test(s))return;const h=HEAD.find(([k,re])=>(C[k]===undefined||(STRONG[k]&&STRONG[k].test(s)&&!STRONG[k].test(txt(a[r][C[k]]).toLowerCase())))&&re.test(s)&&!(k==='title'&&/tujuan|kpi|alur|pillar|pilar|type|status/.test(s)));if(h)C[h[0]]=i});const n=Object.keys(C).length;if(n>best&&(C.title!==undefined||C.date!==undefined||C.caption!==undefined)){best=n;head=r;map=C}}
  const body=a.slice(head+1,head+80),W=Math.max(0,...body.map(r=>r?r.length:0));
  const pick=(k,score)=>{if(map[k]!==undefined)return;let top=1,at=-1;for(let c=0;c<W;c++){if(Object.values(map).includes(c))continue;const n=body.reduce((s,r)=>s+score(r?.[c]),0);if(n>top){top=n;at=c}}if(at>=0)map[k]=at};
  const titled=map.title!==undefined&&head>=0;
@@ -1544,22 +1547,23 @@ function detect(name,a){let head=-1,map={},best=1;
  const dates=map.date===undefined?[]:body.map(r=>pDate(r?.[map.date],name)).filter(Boolean),has=map.title!==undefined||map.caption!==undefined;
  const filled=body.filter(r=>r&&r.some(v=>v!=null&&v!=='')).length;
  const noise=!dates.length&&!STRONG.title.test(txt(a[head]?.[map.title]).toLowerCase());
- return{name,a,head,map,noise,dated:dates.length>0,weak:head>=0&&!titled,on:has&&(titled||(dates.length>0&&dates.length>=filled/2)),rank:(dates.length?new Set(dates).size/dates.length*10:0)+Object.keys(map).length}}
+ return{name,a,head,map,noise,dated:dates.length>0,weak:head>=0&&!titled,on:has&&(titled||(dates.length>0&&dates.length>=filled/2)),planner:head>=0&&titled&&map.date!==undefined,rank:Object.keys(map).length*10+(dates.length?new Set(dates).size/dates.length*5:0)}}
 const words=s=>new Set(s.toLowerCase().match(/[a-z0-9]{2,}/g)||[]);
 const mirip=(a,b)=>{const x=words(a),y=words(b);let n=0;x.forEach(w=>y.has(w)&&n++);return n>=Math.max(1,Math.min(x.size,y.size)*.6)};
 function extra(s,r,c){const skip=new Set(['title','date','time','url','referenceUrl','owner','division','platform'].map(k=>s.map[k])),out=[];
- r.forEach((v,i)=>{const h=txt(s.a[s.head]?.[i]),x=txt(v);if(skip.has(i)||!x||/^(no|id|konten|hari|minggu)\b|status|format|total|engagement/i.test(h)||(x.length>12&&c.caption.includes(x)))return;out.push((h?h+': ':'')+x)});
+ r.forEach((v,i)=>{const h=txt(s.a[s.head]?.[i]),x=txt(v);if(skip.has(i)||!x||/^(no|id|konten|hari|minggu)\b|status|format|type|channel|total|engagement/i.test(h)||(x.length>12&&c.caption.includes(x)))return;out.push((h?h+': ':'')+x)});
  const line=out.join(' | ');if(line&&!c.caption.includes(line))c.caption=(c.caption+(c.caption?'\n':'')+line).slice(0,10000)}
+const bacaSheet=wb=>tanpaSampah(wb.SheetNames.map((n,i)=>{const s=detect(n,putar(grid(wb.Sheets[n])));if(wb.Workbook?.Sheets?.[i]?.Hidden)s.on=false;return s}));
 const tanpaSampah=l=>{if(l.some(s=>s.dated))l.forEach(s=>{if(s.noise)s.on=false});return l};
-function build(){const items=[];
+function build(){const items=[],adaUtama=S.sheets.some(s=>s.on&&s.planner);
  S.sheets.filter(s=>s.on).sort((a,b)=>a.weak-b.weak||b.rank-a.rank).forEach(s=>s.a.slice(s.head+1).forEach(r=>{if(!r)return;const g=k=>s.map[k]===undefined?null:r[s.map[k]],t=k=>txt(g(k));
-  const title=(t('title')||t('caption')).split('\n')[0].slice(0,180),date=pDate(g('date'),s.name)||pDate(g('time'),s.name);if(!title&&!date)return;
+  const title=(t('title')||t('caption')).split('\n')[0].slice(0,180),date=pDate(g('date'),s.name)||pDate(g('time'),s.name);if((!title&&!date)||/^([\d.,]+|true|false|#.*)$/i.test(title))return;
   const div=pDiv(t('division'))||pDiv(s.name);let plats=pPlat(t('platform'));if(!plats.length)plats=pPlat(s.name);
   let found=s.weak&&date?items.filter(x=>x.c.date===date&&x.sheet!==s.name&&(!div||x.c.division===div)):[];
   if(!found.length)found=items.filter(x=>(!date||!x.c.date||x.c.date===date)&&(!div||x.c.division===div)&&(!plats.length||plats.includes(x.c.platform))&&(title?mirip(title,x.c.title):x.c.date===date&&x.sheet!==s.name));
-  if(found.length){found.forEach(x=>{const c=x.c;if(!c.url)c.url=link(g('url'));if(!c.referenceUrl)c.referenceUrl=link(g('referenceUrl'));if(!c.date)c.date=date;if(x.sheet!==s.name)extra(s,r,c)});return}
-  if(!title)return;if(!plats.length)plats=pPlat(t('format'));if(!plats.length)plats=[S.plat];
-  plats.forEach(platform=>{const c={id:crypto.randomUUID(),title,division:div||S.div,platform,format:pFmt(t('format'),platform),status:pStat(t('status')),date,time:pTime(g('time')),owner:(t('owner')||user().name).slice(0,100),caption:t('caption').slice(0,10000),url:link(g('url')),referenceUrl:link(g('referenceUrl'))};extra(s,r,c);items.push({sheet:s.name,c})})}));
+  if(found.length){found.forEach(x=>{const c=x.c;if(!c.url)c.url=link(g('url'));if(!c.referenceUrl)c.referenceUrl=link(g('referenceUrl'));if(!c.date)c.date=date;for(const[k,v]of[['status',t('status')&&pStat(t('status'))],['format',t('format')&&pFmt(t('format'),c.platform)],['owner',t('owner').slice(0,100)],['time',t('time')&&pTime(g('time'))]])if(v&&!x.ada[k]){c[k]=v;x.ada[k]=1}if(x.sheet!==s.name)extra(s,r,c)});return}
+  if(!title||(adaUtama&&!s.planner))return;if(!plats.length)plats=pPlat(t('format'));if(!plats.length)plats=[S.plat];
+  plats.forEach(platform=>{const c={id:crypto.randomUUID(),title,division:div||S.div,platform,format:pFmt(t('format'),platform),status:pStat(t('status')),date,time:pTime(g('time')),owner:(t('owner')||user().name).slice(0,100),caption:t('caption').slice(0,10000),url:link(g('url')),referenceUrl:link(g('referenceUrl'))};extra(s,r,c);items.push({sheet:s.name,c,ada:{status:t('status'),format:t('format'),owner:t('owner'),time:t('time')}})})}));
  const seen=new Set(contents.map(c=>[c.title,c.date,c.division,c.platform].join('|').toLowerCase()));
  S.rows=items.map(x=>{const c=x.c,dup=seen.has([c.title,c.date,c.division,c.platform].join('|').toLowerCase());return{...x,dup,on:!dup&&!!c.date}}).sort((a,b)=>(a.c.date||'9').localeCompare(b.c.date||'9'))}
 function start(){if(!demo&&!session){loginModal();return}if(!canEdit()){toast('Akun viewer tidak dapat mengimpor.');return}
@@ -1567,7 +1571,7 @@ function start(){if(!demo&&!session){loginModal();return}if(!canEdit()){toast('A
 async function read(file){const div=$('#ip-div').value,plat=$('#ip-plat').value;
  try{if(!window.XLSX)await new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';e.onload=ok;e.onerror=()=>{e.remove();no(Error('Pembaca Excel gagal dimuat. Cek internet.'))};document.head.appendChild(e)});
   const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,raw:/\.csv$/i.test(file.name)});
-  S={div,plat,sheets:tanpaSampah(wb.SheetNames.map(n=>detect(n,grid(wb.Sheets[n]))))};build();preview()}catch(e){const x=$('#form-error');if(x)x.textContent=e.message}}
+  S={div:pDiv(file.name.replace(/[_-]+/g,' '))||div,plat,sheets:bacaSheet(wb)};build();preview()}catch(e){const x=$('#form-error');if(x)x.textContent=e.message}}
 function preview(){const n=S.rows.filter(r=>r.on).length,cols=s=>Math.max(0,...s.a.slice(0,80).map(r=>r?r.length:0));
  openModal('Pratinjau planner',`<p class="modal-subtitle"><b>${S.rows.length}</b> baris terbaca, <b>${n}</b> dipilih. Baris tanpa tanggal atau yang sudah ada tidak dicentang.</p><details><summary>Sheet & pemetaan kolom (ubah jika keliru)</summary>${S.sheets.map((s,x)=>`<p><label><input type="checkbox" data-ips="${x}" ${s.on?'checked':''}> <b>${esc(s.name)}</b></label></p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">${Object.entries(F).map(([k,l])=>`<label style="font-size:11px">${l}<select data-ipm="${x}|${k}" style="width:100%"><option value="-1">—</option>${Array.from({length:cols(s)},(_,i)=>`<option value="${i}" ${s.map[k]===i?'selected':''}>${esc(XLSX.utils.encode_col(i)+' · '+txt(s.a[Math.max(0,s.head)]?.[i]).slice(0,25))}</option>`).join('')}</select></label>`).join('')}</div>`).join('')}</details>
  <div class="table-scroll" style="max-height:45vh;overflow:auto"><table><thead><tr><th><input type="checkbox" id="ip-all" aria-label="Pilih semua"></th><th>TANGGAL</th><th>JUDUL</th><th>DIVISI / PLATFORM</th><th>STATUS</th></tr></thead><tbody>${S.rows.map((r,i)=>`<tr><td><input type="checkbox" data-ipr="${i}" ${r.on?'checked':''}></td><td><input type="date" data-ipd="${i}" value="${r.c.date}"><br><small>${r.c.time}</small></td><td>${esc(r.c.title)}<br><small>${esc(r.sheet)}${r.dup?' · sudah ada':''}</small></td><td>${esc(r.c.division)}<br><small>${r.c.platform} · ${r.c.format}</small></td><td>${statusLabel(r.c.status)}</td></tr>`).join('')}</tbody></table></div><div class="form-actions"><button class="btn" data-action="close-modal">Batal</button><button class="btn primary" data-ip-save>Simpan yang dicentang</button></div>`,true)}
