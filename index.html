@@ -1308,12 +1308,12 @@ async function api0(action,data={}){
    json=await new Promise((resolve,reject)=>{
      let settled=false;
      const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);fn(value)};
-     const timer=setTimeout(()=>finish(reject,Error('Koneksi melewati batas waktu. Data yang sedang dikirim mungkin masih diproses; coba sinkronkan sebelum mengirim ulang.')),action==='login'?180000:30000);
+     const timer=setTimeout(()=>finish(reject,Error('Koneksi melewati batas waktu. Data yang sedang dikirim mungkin masih diproses; coba sinkronkan sebelum mengirim ulang.')),(['login','resetPassword'].includes(action)?180000:action==='forgotPassword'?60000:30000));
      try{window.google.script.run.withSuccessHandler(result=>finish(resolve,result)).withFailureHandler(()=>finish(reject,Error('Tidak dapat menghubungi Apps Script. Periksa koneksi dan deployment.'))).apiRequest(payload)}catch{finish(reject,Error('Koneksi Apps Script belum tersedia. Muat ulang halaman.'))}
    });
  }else{
    let res;
-   try{res=await fetch(requestEndpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow',signal:AbortSignal.timeout(action==='login'?180000:30000)})}
+   try{res=await fetch(requestEndpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow',signal:AbortSignal.timeout((['login','resetPassword'].includes(action)?180000:action==='forgotPassword'?60000:30000))})}
    catch(e){throw Error(e.name==='TimeoutError'?'Koneksi melewati batas waktu. Coba sinkronkan sebelum mengirim ulang.':'Tidak dapat menghubungi Apps Script. Periksa koneksi dan akses deployment.')}
    try{json=await res.json()}catch{throw Error('Respons Apps Script tidak valid. Pastikan Code.gs terbaru telah di-deploy dan akses Web App: Anyone.')}
    if(!res.ok&&json?.ok)throw Error('Layanan mengembalikan respons yang tidak sesuai.');
